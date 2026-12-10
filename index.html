@@ -252,6 +252,38 @@ footer{margin-top:40px;color:var(--faint);font-size:12.5px;text-align:center;lin
   .catgrid .rows li:nth-child(-n+2){border-top:0;padding-top:4px}
 }
 @media (min-width:1000px){ .goals{grid-template-columns:repeat(3,1fr)} }
+/* ---------- Income & Year (2026-12-10) ---------- */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-top:20px;border-radius:16px;background:var(--track)}
+.seg button{height:40px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-weight:620;font-size:14.5px;cursor:pointer;transition:background .15s,color .15s}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.pills button{height:34px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink2);font-weight:600;font-size:13.5px;cursor:pointer}
+.pills button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pills .sp{flex:1}
+.inc-note{font-size:12.5px;color:var(--amber);margin-top:6px}
+.inc-sub{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+.inc-sub b{color:var(--ink);font-weight:620}
+.proj .pj{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.src-h{margin:16px 0 2px;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.src-h:first-of-type{margin-top:8px}
+.qt{width:100%;border-collapse:collapse;margin-top:8px}
+.qt th{font-size:12px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 0 8px}
+.qt th:first-child,.qt td:first-child{text-align:left}
+.qt td{padding:12px 0;border-top:1px solid var(--line);text-align:right;font-weight:600;white-space:nowrap;vertical-align:top}
+.qt td:first-child{white-space:normal;font-weight:560;padding-right:8px}
+.qt td small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+.qt tr.tot td{font-weight:680}
+.qt .nil{color:var(--faint);font-weight:500}
+.yrrow{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline;width:100%;text-align:left;border:0;background:none;padding:13px 0;border-top:1px solid var(--line);cursor:pointer;color:inherit}
+.yrrow:first-child{border-top:0}
+.yrrow b.y{font-size:17px;font-weight:680}
+.yrrow .v{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.yrrow .v small{color:var(--muted);font-weight:500}
+.chip.proj{color:var(--accent);background:var(--accent-soft);letter-spacing:.01em}
+.tithe .bar{margin-top:12px}
+.cnotes{margin:8px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--ink2)}
+.cnotes li{padding:8px 0;border-top:1px solid var(--line)}
+.cnotes b{color:var(--ink);font-weight:620}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ================= Family Snapshot (generated into family/index.html) ================= */
@@ -728,6 +760,8 @@ function render(data) {
       ? `<span class="dot" style="${f.stale ? "background:var(--amber)" : ""}"></span><span class="num">${esc(f.label)}</span>${f.stale ? `<span class="badge stale">${I.clock}Stale · ${Math.floor(f.ageDays)} days old</span>` : ""}`
       : `<span class="dot" style="background:var(--faint)"></span>No snapshots yet`}</div></div>`);
 
+  out.push(`<div class="seg" id="incSeg" role="tablist" aria-label="Money view"><button data-pane="cash" class="on">Cash &amp; bills</button><button data-pane="income">Income &amp; year</button></div>`);
+  out.push(`<div id="pane-cash">`);
   if (!data.has_data) {
     out.push(`<section><div class="card hero-empty"><div class="wi">${I.hour}</div><h3>Waiting for CFO's first snapshot</h3>
       <p>Once the first weekly numbers arrive, everything here fills in on its own.</p></div></section>`);
@@ -841,12 +875,14 @@ function render(data) {
           <div class="chartbox"><canvas id="cashChart" aria-label="Cash buckets by month"></canvas></div>` : starts(mb.length ? "1 month so far" : "No months yet")}</div>
     </div></section>`);
 
+  out.push(`</div><div id="pane-income" hidden></div>`);
   out.push(`<footer>${data.example ? "<b>EXAMPLE DATA</b> — not real numbers<br>" : ""}Private · end-to-end encrypted · times in Mountain Time<br>Source: ${esc(data.source || "snapshot sheet")}</footer>`);
 
   const app = $("#app");
   app.innerHTML = renderShell(data, topbar, out.join(""));
   $("#boot").hidden = true; $("#lock").hidden = true; app.hidden = false;
   $("#lockBtn").addEventListener("click", lockNow);
+  wireIncome();
   wireTabs();
   whenChart(drawCharts);
 }
@@ -856,6 +892,166 @@ function billText(b) {
   const title = m ? m[1] : b.item, note = m ? m[2] : "";
   const when = b.due_date ? fmtD(b.due_date, { weekday: "long", month: "short", day: "numeric" }) : "Due date not recorded";
   return `<div style="min-width:0"><div class="name">${esc(title)}</div><div class="cap">${esc(when)}${note ? `<span class="bill-note">${esc(note)}</span>` : ""}</div></div>`;
+}
+
+/* ------------------------------------------------ Income & Year (CFO-written monthly rows; the page only adds them up) */
+const INC = { pane: "cash", year: null, basis: "personal" };
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const incL = k => ((DATA.labels && DATA.labels.income) || {})[k] || ({ basis_with: "Personal + practice", short_with: "+ Practice", ytd_with: "Personal + practice gross", receipts_group: "Practice receipts", receipts_short: "practice receipts" })[k];
+const INC_SRC = [["Personal", [["ev1_w2", "EV1 W-2"], ["patriot_w2", "Patriot W-2"], ["distributions", "Distributions"]]],
+  [null, [["practice_ev1_regular", "EV1 regular"], ["practice_ev1_bonus", "EV1 bonus"], ["practice_other", "Other"]]]];
+const todayYear = () => denverParts(new Date(), { year: "numeric" }).year;
+function incYearRows(y) {
+  const m = Array.from({ length: 12 }, () => ({ a: null, p: null }));
+  (DATA.income.rows || []).forEach(r => { if (r.month.slice(0, 4) === y) m[+r.month.slice(5, 7) - 1][r.row_type === "actual" ? "a" : "p"] = r; });
+  return m;
+}
+/* Simple sum of the monthly values CFO wrote. blank = unknown: skipped, and counted so the page can say so. */
+function incSum(rows, key) {
+  let t = 0, n = 0; rows.forEach(r => { if (r && isNum(r[key])) { t += r[key]; n++; } });
+  return { t: n ? Math.round(t * 100) / 100 : null, n, miss: rows.filter(Boolean).length - n };
+}
+const incMissTxt = (s, what) => s.miss > 0 ? `<div class="inc-note">${s.miss} ${s.miss === 1 ? "month has" : "months have"} no ${what} recorded</div>` : "";
+function incSpan(act) {
+  const idx = act.map((r, i) => r ? i : -1).filter(i => i >= 0);
+  if (!idx.length) return "";
+  return `${idx.length} ${idx.length === 1 ? "month" : "months"} recorded · ${idx.length === 1 ? MON[idx[0]] : MON[idx[0]] + "–" + MON[idx[idx.length - 1]]}`;
+}
+function incHTML() {
+  const inc = DATA.income;
+  const hdr = (meta) => `<div class="sh"><h2>Income &amp; year</h2><span class="meta num">${meta || ""}</span></div>`;
+  if (!inc || !inc.rows || !inc.rows.length) {
+    return `<section style="margin-top:22px">${hdr("")}<div class="card hero-empty"><div class="wi">${I.hour}</div><h3>Waiting for CFO's first snapshot</h3>
+      <p>Year-to-date income, where it came from, tithing and the full-year projection fill in here after CFO's first income update.</p></div></section>`;
+  }
+  const years = inc.years;
+  if (!INC.year || !years.includes(INC.year)) INC.year = years.includes(todayYear()) ? todayYear() : years[years.length - 1];
+  const y = INC.year, mo = incYearRows(y);
+  const act = mo.map(m => m.a), prj = mo.map(m => m.p), A = act.filter(Boolean), P = prj.filter(Boolean);
+  const asof = Math.max(...[...A, ...P].map(r => +r.as_of.replace(/-/g, "")));
+  const asofS = String(asof), asofIso = asofS.slice(0, 4) + "-" + asofS.slice(4, 6) + "-" + asofS.slice(6);
+  const ageD = Math.floor((Date.now() - ymd(asofIso)) / 864e5);
+  const bKey = INC.basis === "personal" ? "personal_total" : "with_practice_total", bWy = INC.basis === "personal" ? "personal_work_year_total" : "with_practice_work_year_total";
+  const bName = INC.basis === "personal" ? "Personal" : incL("basis_with");
+  const meta = `as of ${esc(dayShort(asofIso))}${ageD > 45 ? ` <span class="badge stale" title="${ageD} days since CFO's last income update">${I.clock}Stale</span>` : ""}`;
+  const pills = years.length > 1 ? `<div class="pills" role="tablist" aria-label="Year">${years.map(v => `<button data-iy="${v}" class="${v === y ? "on" : ""}">${v}</button>`).join("")}</div>` : "";
+  const ytd = (title, key, wyKey, cap) => {
+    const s = incSum(A, key), w = incSum(A, wyKey);
+    return `<div class="card"><div class="label"><span class="l">${title}</span><span class="cap">${A.length ? "YTD" : ""}</span></div>
+      <div class="big num">${bigMoney(s.t)}</div>
+      <div class="cap">${A.length ? esc(incSpan(act)) : `No ${y} months recorded yet`}</div>${incMissTxt(s, "figure")}
+      ${w.n ? `<div class="inc-sub num"><span>${y} work only</span><b>${money(w.t)}</b></div>${w.miss > 0 ? `<div class="inc-note">${w.miss} of ${A.length} months blank for this figure</div>` : ""}` : ""}</div>`;
+  };
+  /* projection vs actual */
+  const pS = incSum(P, bKey), aS = incSum(A, bKey);
+  const projCard = `<div class="card proj"><div class="label"><span class="l">Full-year projection</span><span class="chip proj">Projection</span></div>
+    ${P.length ? `<div class="big num">${bigMoney(pS.t)}</div>
+      <div class="cap">${esc(bName)} · ${P.length} of 12 months projected</div>${incMissTxt(pS, "projection")}
+      <div class="pj num"><div class="stat"><small>Actual so far</small><b>${money(aS.t)}</b></div><div class="stat"><small>Projected, same months</small><b>${(() => { const s = incSum(prj.filter((r, i) => r && act[i] && isNum(act[i][bKey])), bKey); return money(s.t); })()}</b></div></div>`
+      : `<div class="waiting sm"><div class="wi">${I.sprout}</div><div><b>Waiting for CFO's projection</b><p>The full-year projection shows here once CFO adds it.</p></div></div>`}</div>`;
+  /* sources */
+  const hasSrc = A.length && INC_SRC.some(g => g[1].some(c => incSum(A, c[0]).n));
+  const src = INC_SRC.map(([g0, cols]) => {
+    const g = g0 || incL("receipts_group");
+    const vals = cols.map(c => ({ n: c[1], s: incSum(A, c[0]) })), mx = Math.max(1, ...vals.map(v => isNum(v.s.t) ? Math.abs(v.s.t) : 0));
+    return `<div class="src-h">${esc(g)}</div><ul class="rows">${vals.map(v => `<li><div class="row"><span class="name">${esc(v.n)}</span><span class="val num">${money(v.s.t)}</span></div>
+      ${isNum(v.s.t) ? `<div class="mini"><i style="width:${(Math.max(0, v.s.t) / mx * 100).toFixed(1)}%"></i></div>` : ""}</li>`).join("")}</ul>`;
+  }).join("");
+  /* tithing */
+  const tO = incSum(A, "tithing_owed"), tP = incSum(A, "tithing_paid"), tF = incSum(P, "tithing_owed");
+  const tithe = `<div class="card tithe"><div class="label"><span class="l">Tithing</span><span class="cap">${y}</span></div>
+    ${tO.n ? `<div class="big num">${bigMoney(tO.t)}</div><div class="cap">owed so far</div>
+      <div class="inc-sub num"><span>Paid</span><b>${isNum(tP.t) ? money(tP.t) : "Not recorded"}</b></div>
+      ${isNum(tP.t) ? `<div class="bar ${tP.t >= tO.t ? "ok" : ""}"><i style="width:${(pct(tP.t, tO.t) * 100).toFixed(1)}%"></i></div>` : ""}
+      ${tF.n ? `<div class="inc-sub num"><span>Full-year owed (projection)</span><b>${money(tF.t)}</b></div>` : ""}${incMissTxt(tO, "tithing owed")}`
+      : `<div class="waiting sm"><div class="wi">${I.sprout}</div><div><b>Waiting for CFO's first snapshot</b><p>Tithing owed and paid fill in here.</p></div></div>`}</div>`;
+  /* quarterly + annual rollups (sums of the same monthly values) */
+  const qRows = [0, 1, 2, 3].map(q => {
+    const ms = act.slice(q * 3, q * 3 + 3), got = ms.filter(Boolean), a = incSum(got, "personal_total"), b = incSum(got, "with_practice_total");
+    return `<tr><td>Q${q + 1}<small>${MON[q * 3]}–${MON[q * 3 + 2]}${got.length ? ` · ${got.length}/3 mo` : " · none yet"}</small></td>
+      <td class="num">${isNum(a.t) ? money(a.t, false) : '<span class="nil">—</span>'}</td><td class="num">${isNum(b.t) ? money(b.t, false) : '<span class="nil">—</span>'}</td></tr>`;
+  }).join("");
+  const yA = incSum(A, "personal_total"), yB = incSum(A, "with_practice_total");
+  const quarters = `<div class="card"><div class="label"><span class="l">By quarter</span><span class="cap">${y}</span></div>
+    <table class="qt"><thead><tr><th></th><th>Personal</th><th>${esc(incL("short_with"))}</th></tr></thead><tbody>${qRows}
+    <tr class="tot"><td>${y} YTD</td><td class="num">${isNum(yA.t) ? money(yA.t, false) : "—"}</td><td class="num">${isNum(yB.t) ? money(yB.t, false) : "—"}</td></tr></tbody></table></div>`;
+  const yrCard = `<div class="card"><div class="label"><span class="l">By year</span></div><div style="margin-top:6px">${years.slice().reverse().map(v => {
+    const am = incYearRows(v).map(m => m.a).filter(Boolean), a = incSum(am, "personal_total"), b = incSum(am, "with_practice_total");
+    const partial = am.length < 12;
+    return `<button class="yrrow" data-iy="${v}"><b class="y num">${v}</b><div>
+      <div class="v num"><span>Personal</span><span>${isNum(a.t) ? money(a.t, false) : "—"}</span></div>
+      <div class="v num"><span>${esc(incL("short_with"))}</span><span>${isNum(b.t) ? money(b.t, false) : "—"}</span></div>
+      <div class="cap">${am.length ? `${am.length} of 12 months recorded${partial && v === todayYear() ? " · in progress" : ""}` : "No months recorded"}</div></div></button>`;
+  }).join("")}</div></div>`;
+  /* CFO notes (text only) */
+  const notes = mo.flatMap((m, i) => [m.a, m.p].filter(r => r && r.notes).map(r => `<li><b>${MON[i]}${r.row_type === "projection" ? " (projection)" : ""}:</b> ${esc(r.notes)}</li>`));
+  return `<section style="margin-top:22px">${hdr(meta)}
+    <div class="pills" role="tablist" aria-label="Basis"><button data-ib="personal" class="${INC.basis === "personal" ? "on" : ""}">Personal</button><button data-ib="with_practice" class="${INC.basis === "with_practice" ? "on" : ""}">${esc(incL("basis_with"))}</button></div>
+    ${pills}
+    <div class="grid two">${ytd("Personal gross income", "personal_total", "personal_work_year_total")}${ytd(incL("ytd_with"), "with_practice_total", "with_practice_work_year_total")}</div>
+    <div class="grid" style="margin-top:12px">
+      <div class="card"><div class="label"><span class="l">Monthly gross · ${esc(bName)}</span><span class="cap">${y}</span></div>
+        ${A.length || P.length ? `<div class="legend"><span><i style="background:var(--accent)"></i>Actual</span><span><i style="background:var(--accent-soft);border:1.5px dashed var(--c3)"></i>Projection</span></div><div class="chartbox"><canvas id="incMonth" aria-label="Monthly gross income"></canvas></div>`
+          : `<p class="cap" style="margin:8px 0 0">No months yet</p>`}</div>
+      ${projCard}
+      <div class="card"><div class="label"><span class="l">Running total vs projection · ${esc(bName)}</span><span class="cap">${y}</span></div>
+        ${A.length && P.length ? `<div class="legend"><span><i style="background:var(--accent)"></i>Actual</span><span><i class="dash"></i>Projection</span></div><div class="chartbox"><canvas id="incPace" aria-label="Running total versus projection"></canvas></div>`
+          : `<p class="cap" style="margin:8px 0 0">Shows once there are actual and projected months</p>`}</div>
+    </div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card"><div class="label"><span class="l">Where it came from</span><span class="cap">${y} YTD</span></div>
+        ${hasSrc ? src + `<p class="cap" style="margin:14px 0 0;font-size:12.5px">Totals above come straight from CFO; they aren't the sum of these lines.</p>`
+          : `<div class="waiting sm"><div class="wi">${I.sprout}</div><div><b>Waiting for CFO's first snapshot</b><p>EV1, Patriot, distributions and ${esc(incL("receipts_short"))} show here.</p></div></div>`}</div>
+      ${tithe}
+    </div>
+    <div class="grid two" style="margin-top:12px">${quarters}${yrCard}</div>
+    ${notes.length ? `<details class="more card" style="margin-top:12px"><summary><span class="sa">CFO notes (${notes.length})</span><span class="sl">Hide CFO notes</span></summary><ul class="cnotes">${notes.join("")}</ul></details>` : ""}
+    <p class="cap" style="margin:14px 2px 0">Every figure is written by CFO; the page only adds up the months. A dash means not recorded, not zero. Projections are estimates.</p>
+  </section>`;
+}
+function incDraw() {
+  const el = document.getElementById("pane-income"); if (!el) return;
+  el.innerHTML = incHTML();
+  el.querySelectorAll("[data-iy]").forEach(b => b.addEventListener("click", () => { INC.year = b.dataset.iy; incDraw(); window.scrollTo({ top: 0 }); }));
+  el.querySelectorAll("[data-ib]").forEach(b => b.addEventListener("click", () => { INC.basis = b.dataset.ib; incDraw(); }));
+  whenChart(() => drawCharts());
+}
+function wireIncome() {
+  const bar = document.getElementById("incSeg"); if (!bar) return;
+  const show = p => {
+    INC.pane = p;
+    bar.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.pane === p));
+    document.getElementById("pane-cash").hidden = p !== "cash";
+    document.getElementById("pane-income").hidden = p !== "income";
+    if (p === "income") whenChart(drawCharts);
+  };
+  bar.querySelectorAll("button").forEach(b => b.addEventListener("click", () => show(b.dataset.pane)));
+  incDraw(); show(INC.pane);
+}
+function drawIncomeCharts(Chart, tip) {
+  if (!DATA.income || !DATA.income.rows || !DATA.income.rows.length || !INC.year) return;
+  const mo = incYearRows(INC.year), key = INC.basis === "personal" ? "personal_total" : "with_practice_total";
+  const get = (r) => r && isNum(r[key]) ? r[key] : null;
+  const a = mo.map(m => get(m.a)), p = mo.map(m => get(m.p));
+  const base = { maintainAspectRatio: false, animation: { duration: 600 }, transitions: { resize: { animation: { duration: 0 } } }, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false }, tooltip: tip }, layout: { padding: { top: 6, right: 4 } } };
+  const sc = { x: { grid: { display: false }, border: { display: false }, ticks: { font: { size: 11 }, maxRotation: 0, autoSkip: true } },
+    y: { grid: { display: false }, border: { display: false }, beginAtZero: true, ticks: { maxTicksLimit: 4, font: { size: 12 }, callback: kMoney } } };
+  const m = document.getElementById("incMonth");
+  if (m) charts.push(new Chart(m, { type: "bar", data: { labels: MON, datasets: [
+      { label: "Projection", data: p, backgroundColor: css("--accent-soft"), borderColor: css("--c3"), borderWidth: 1.5, borderDash: [4, 3], borderRadius: 7, borderSkipped: false, barPercentage: 1, categoryPercentage: .8, maxBarThickness: 26, grouped: false, order: 2 },
+      { label: "Actual", data: a, backgroundColor: css("--accent"), borderRadius: 6, borderSkipped: false, barPercentage: .62, categoryPercentage: .8, maxBarThickness: 17, grouped: false, order: 1 }] },
+    options: { ...base, scales: sc } }));
+  const c = document.getElementById("incPace");
+  if (c) {
+    const cum = arr => { let t = 0, any = false; return arr.map(v => { if (isNum(v)) { t += v; any = true; } return any ? Math.round(t * 100) / 100 : null; }); };
+    const lastA = a.reduce((l, v, i) => isNum(v) ? i : l, -1);
+    const ca = cum(a).map((v, i) => i <= lastA ? v : null);
+    charts.push(new Chart(c, { type: "line", data: { labels: MON, datasets: [
+        { label: "Actual", data: ca, borderColor: css("--accent"), borderWidth: 2.5, tension: .3, pointRadius: ca.map((_, i) => i === lastA ? 3.5 : 0), pointBackgroundColor: css("--accent"), spanGaps: false },
+        { label: "Projection", data: cum(p), borderColor: css("--c3"), borderDash: [6, 5], borderWidth: 2, tension: .3, pointRadius: 0, spanGaps: true }] },
+      options: { ...base, scales: sc } }));
+  }
 }
 
 /* ------------------------------------------------ Family app: shell + tabs
@@ -1311,6 +1507,7 @@ function drawCharts() {
         plugins: { legend: { display: false }, tooltip: tip }, layout: { padding: { top: 4, bottom: 4, left: 2, right: 4 } },
         scales: { x: { display: false }, y: { display: false, grace: "8%" } } } }));
   });
+  drawIncomeCharts(Chart, tip);
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => DATA && drawCharts());
 
